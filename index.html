@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tiến Lên Online</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0b6623;
+      color: #fff;
+      text-align: center;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 { margin-bottom: 10px; }
+    button {
+      padding: 10px 20px;
+      margin: 5px;
+      font-size: 16px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    input {
+      padding: 8px;
+      font-size: 16px;
+      border-radius: 5px;
+      border: none;
+      margin: 5px;
+    }
+    .box {
+      background: rgba(0,0,0,0.3);
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 15px;
+    }
+    .room {
+      background: #145a32;
+      margin: 5px;
+      padding: 8px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>🃏 TIẾN LÊN ONLINE</h1>
+  <p id="status">Đang kết nối Firebase...</p>
+
+  <div class="box">
+    <button onclick="createRoom()">➕ Tạo phòng</button>
+  </div>
+
+  <div class="box">
+    <h3>🏠 Danh sách phòng</h3>
+    <div id="rooms"></div>
+  </div>
+
+  <!-- FIREBASE -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+    import { getDatabase, ref, push, set, onValue, update } 
+      from "https://www.gstatic.com/firebasejs/12.7.0/firebase-database.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } 
+      from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
+
+    // ⚠️ DÁN firebaseConfig CỦA BẠN VÀO ĐÂY
+    const firebaseConfig = {
+      apiKey: "AIzaSyBz2dafO1rXy_QLtDJ6sIBDVfYfq2LSar8",
+      authDomain: "wednapcac.firebaseapp.com",
+      databaseURL: "https://wednapcac-default-rtdb.firebaseio.com",
+      projectId: "wednapcac",
+      storageBucket: "wednapcac.firebasestorage.app",
+      messagingSenderId: "650678680060",
+      appId: "1:650678680060:web:d6928e94860677d2425a79"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+
+    let myUID = null;
+
+    // 🔐 LOGIN ẨN DANH
+    signInAnonymously(auth);
+
+    onAuthStateChanged(auth, user => {
+      if (user) {
+        myUID = user.uid;
+        document.getElementById("status").innerText =
+          "✅ Đã đăng nhập: " + myUID.substring(0, 6);
+        loadRooms();
+      }
+    });
+
+    // ➕ TẠO PHÒNG
+    window.createRoom = function () {
+      if (!myUID) return;
+
+      const roomRef = push(ref(db, "rooms"));
+      set(roomRef, {
+        host: myUID,
+        status: "waiting",
+        players: {
+          [myUID]: {
+            joinedAt: Date.now()
+          }
+        }
+      });
+
+      alert("🎉 Đã tạo phòng: " + roomRef.key);
+    };
+
+    // 📡 LOAD PHÒNG REALTIME
+    function loadRooms() {
+      const roomsRef = ref(db, "rooms");
+      onValue(roomsRef, snapshot => {
+        const data = snapshot.val() || {};
+        const roomsDiv = document.getElementById("rooms");
+        roomsDiv.innerHTML = "";
+
+        Object.keys(data).forEach(roomId => {
+          const room = data[roomId];
+          const playerCount = room.players ? Object.keys(room.players).length : 0;
+
+          const div = document.createElement("div");
+          div.className = "room";
+          div.innerText = `Phòng ${roomId.substring(0,6)} | 👥 ${playerCount}/4`;
+          div.onclick = () => joinRoom(roomId);
+          roomsDiv.appendChild(div);
+        });
+      });
+    }
+
+    // 🚪 JOIN PHÒNG
+    function joinRoom(roomId) {
+      const roomPlayerRef = ref(db, `rooms/${roomId}/players/${myUID}`);
+      set(roomPlayerRef, {
+        joinedAt: Date.now()
+      });
+      alert("✅ Đã vào phòng " + roomId);
+    }
+  </script>
+</body>
+</html>
